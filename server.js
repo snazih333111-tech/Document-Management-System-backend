@@ -47,21 +47,15 @@ db.connect((err) => {
 
 app.post("/register", async (req, res) => {
   try {
-    const saltRounds = 10;
-    const hashedPassword = await bcrypt.hash(req.body.password, saltRounds);
+    const { name, email, password, nationalId } = req.body;
+
+    const hashedPassword = await bcrypt.hash(password, 10);
 
     const sql =
-      "INSERT INTO Users (name, email, password, national_id) VALUES (?)";
-    const values = [
-      req.body.name,
-      req.body.email,
-      hashedPassword,
-      req.body.national_id,
-    ];
-
-    db.query(sql, [values], (err) => {
+      "INSERT INTO Users (name, email, password, national_id) VALUES (?, ?, ?, ?)";
+    db.query(sql, [name, email, hashedPassword, nationalId], (err) => {
       if (err) {
-        console.error(" Database error:", err);
+        console.error("Database error:", err);
         return res.status(500).json({ message: "Database error" });
       }
       res.status(200).json({ message: "Successfully registered" });
@@ -105,8 +99,9 @@ app.post("/login", (req, res) => {
     }
   });
 });
-app.get("/profile", authMiddleware, (req, res) => {
-  const sql = "SELECT name, email, national_id FROM Users WHERE id = ?";
+app.get("/api/profile", authMiddleware, (req, res) => {
+  const sql =
+    "SELECT name, email, national_id, profile_image FROM Users WHERE id = ?";
   db.query(sql, [req.user.id], (err, data) => {
     if (err) {
       console.error("Database error:", err);
@@ -121,9 +116,11 @@ app.get("/profile", authMiddleware, (req, res) => {
       name: user.name,
       email: user.email,
       nationalId: user.national_id,
+      profileImage: user.profile_image,
     });
   });
 });
+
 app.post("/documents/upload", upload.single("file"), async (req, res) => {
   try {
     console.log(req.file);
@@ -134,6 +131,23 @@ app.post("/documents/upload", upload.single("file"), async (req, res) => {
     console.error(err);
     res.status(500).json({ message: "Server error", error: err.message });
   }
+});
+app.put("/api/profile", authMiddleware, (req, res) => {
+  const { name, email, profileImage } = req.body;
+
+  const sql = `
+    UPDATE Users 
+    SET name = ?, email = ?, profile_image = ?
+    WHERE id = ?
+  `;
+
+  db.query(sql, [name, email, profileImage, req.user.id], (err, result) => {
+    if (err) {
+      console.error("Database error:", err);
+      return res.status(500).json({ message: "Database error" });
+    }
+    res.status(200).json({ message: "Profile updated successfully" });
+  });
 });
 
 const PORT = process.env.PORT || 8081;
